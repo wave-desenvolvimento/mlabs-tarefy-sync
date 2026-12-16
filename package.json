@@ -1,0 +1,17 @@
+{
+  "name": "mlabs-tarefy-sync",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Sincroniza tarefas entre mLabs (MCP) e Tarefy (API + webhooks) nas duas vias, rodando na Vercel",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "discover": "node --env-file=.env scripts/discover.js",
+    "tarefy:options": "node --env-file=.env scripts/tarefy-options.js",
+    "sync:once": "node --env-file=.env scripts/sync-once.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.20.0"
+  }
+}
