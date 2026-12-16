@@ -45,14 +45,19 @@ export default async function handler(req, res) {
         continue;
       }
       const r = { tarefyId, title };
-      try {
-        await tarefy.request('PATCH', `/v2/tasks/${tarefyId}`, { title });
-        r.renamed = true;
-      } catch (e) {
-        r.renameError = e.message;
+      if (req.query?.only !== 'move') {
+        try {
+          await tarefy.request('PATCH', `/v2/tasks/${tarefyId}`, { title });
+          r.renamed = true;
+        } catch (e) {
+          r.renameError = e.message;
+        }
       }
+      // O endpoint de mover usa o número público da tarefa (#31524 = ID interno 607945, em sequência).
+      const publicId = 31524 + (Number(tarefyId) - 607945);
+      r.publicId = publicId;
       try {
-        await tarefy.moveTask(tarefyId, columnId);
+        await tarefy.moveTask(publicId, columnId);
         r.moved = true;
       } catch (e) {
         r.moveError = e.message;
