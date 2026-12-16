@@ -2,11 +2,13 @@ import { config } from '../../lib/config.js';
 import { pollMlabs } from '../../lib/sync.js';
 
 // Chamado pelo Vercel Cron (ou por um agendador externo) para puxar pendências do mLabs.
-// A Vercel envia "Authorization: Bearer <CRON_SECRET>" quando CRON_SECRET está configurado.
+// Se CRON_SECRET estiver configurado, exige "Authorization: Bearer <CRON_SECRET>" (ou ?key=).
+// Sem ele o endpoint fica aberto; a execução é idempotente (não duplica tarefas).
 export default async function handler(req, res) {
-  const auth = req.headers.authorization || '';
-  if (!config.cronSecret || auth !== `Bearer ${config.cronSecret}`) {
-    return res.status(401).json({ error: 'não autorizado' });
+  if (config.cronSecret) {
+    const auth = req.headers.authorization || '';
+    const ok = auth === `Bearer ${config.cronSecret}` || req.query?.key === config.cronSecret;
+    if (!ok) return res.status(401).json({ error: 'não autorizado' });
   }
   try {
     const summary = await pollMlabs();
