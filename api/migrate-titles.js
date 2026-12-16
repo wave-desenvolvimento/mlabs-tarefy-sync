@@ -10,6 +10,7 @@ import { extractMlabsItems, extractProfiles, friendlyTitle, creatorName, matchUs
 //   ?run=1&only=move        -> só move
 //   ?run=1&only=responsible -> troca o responsável pelo criador da demanda no mLabs
 //   ?run=1&only=desc        -> descrição estruturada com o briefing do mLabs
+//   ?only=html              -> só devolve o HTML da descrição (não altera nada)
 //   &task=607958            -> limita a um ID interno
 // Só mexe nestes IDs. Pode ser apagado depois de usado.
 const CREATED = {
@@ -56,6 +57,8 @@ export default async function handler(req, res) {
     }));
     const run = req.query?.run === '1';
     const only = req.query?.only;
+    // ?only=html devolve a descrição pronta para colar no editor do Tarefy (sem alterar nada).
+    if (only === 'html') res.setHeader('Access-Control-Allow-Origin', 'https://app.tarefy.com');
     const columnId = await tarefy.resolveColumnId(config.tarefy.projectId, config.tarefy.columnId);
     const users = await tarefy.listUsers().catch(() => []);
     const defaultIds = config.tarefy.responsibleIds.map(Number);
@@ -66,7 +69,7 @@ export default async function handler(req, res) {
 
     // Detalhes de cada demanda (briefing etc.) quando o modo é brief.
     const details = new Map();
-    if (only === 'brief' || only === 'desc') {
+    if (only === 'brief' || only === 'desc' || only === 'html') {
       await withMlabs(async (m) => {
         for (const [, prefix] of entries) {
           const item = items.find((i) => i.id.startsWith(prefix));
@@ -122,6 +125,11 @@ export default async function handler(req, res) {
             r.responsibleError = e.message;
           }
         }
+      }
+      if (only === 'html') {
+        const info = workflowInfo(details.get(prefix) || item.raw, { profileName: profiles.get(item.profileId), title: item.title });
+        out.push({ ...r, html: descriptionHtml(info) });
+        continue;
       }
       if (only === 'brief' || only === 'desc') {
         const info = workflowInfo(details.get(prefix) || item.raw, { profileName: profiles.get(item.profileId), title: item.title });
