@@ -93,6 +93,11 @@ export default async function handler(req, res) {
       const user = creator ? matchUser(creator, users) : null;
       const r = { publicId, title, creator, responsible: user?.name ?? null };
 
+      if (only === 'html') {
+        const info = workflowInfo(details.get(prefix) || item.raw, { profileName: profiles.get(item.profileId), title: item.title });
+        out.push({ ...r, html: descriptionHtml(info) });
+        continue;
+      }
       if (!run) {
         out.push({ ...r, preview: true });
         continue;
@@ -125,11 +130,6 @@ export default async function handler(req, res) {
             r.responsibleError = e.message;
           }
         }
-      }
-      if (only === 'html') {
-        const info = workflowInfo(details.get(prefix) || item.raw, { profileName: profiles.get(item.profileId), title: item.title });
-        out.push({ ...r, html: descriptionHtml(info) });
-        continue;
       }
       if (only === 'brief' || only === 'desc') {
         const info = workflowInfo(details.get(prefix) || item.raw, { profileName: profiles.get(item.profileId), title: item.title });
