@@ -69,6 +69,8 @@ export default async function handler(req, res) {
     // ?tools=1 lista as ferramentas do mLabs ligadas a mídia, conteúdo, ajustes e comentários.
     if (req.query?.tools === '1') {
       const tools = await withMlabs((m) => m.listTools());
+      const names = req.query?.names ? String(req.query.names).split(',') : null;
+      if (names) return res.status(200).json((tools.tools || tools).filter((t) => names.includes(t.name)).map((t) => ({ name: t.name, description: t.description, inputSchema: t.inputSchema })));
       const list = (tools.tools || tools).map((t) => ({ name: t.name, desc: (t.description || '').slice(0, 160), args: Object.keys(t.inputSchema?.properties || {}) }));
       const re = /media|upload|file|attach|content|caption|workflow|comment|adjust|approv|feedback|asset|image|video/i;
       return res.status(200).json(list.filter((t) => re.test(t.name) || re.test(t.desc)));
