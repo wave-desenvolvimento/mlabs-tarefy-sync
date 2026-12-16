@@ -28,6 +28,25 @@ const CREATED = {
 
 export default async function handler(req, res) {
   try {
+    // ?inspect=1 mostra só os NOMES dos campos de get_workflow (e links), para montar a descrição.
+    if (req.query?.inspect === '1') {
+      const info = await withMlabs(async (m) => {
+        const list = extractMlabsItems(await m.callTool(config.mlabs.listTool, { status: ['waiting_for_content'], limit: 1 }));
+        const r = await m.callTool('get_workflow', { workflowId: list[0].id });
+        const payload = r.structuredContent ?? JSON.parse((r.content || []).map((c) => c.text).join('') || '{}');
+        const paths = [];
+        const links = [];
+        const walk = (v, p) => {
+          if (v && typeof v === 'object') return Object.entries(v).forEach(([k, x]) => walk(x, Array.isArray(v) ? `${p}[]` : `${p}.${k}`));
+          paths.push(`${p} (${typeof v}${typeof v === 'string' ? `, ${v.length}` : ''})`);
+          if (typeof v === 'string' && /^https?:\/\//.test(v) && /mlabs/i.test(v)) links.push(`${p}: ${v}`);
+        };
+        walk(payload, '');
+        return { paths: [...new Set(paths)].slice(0, 150), links: links.slice(0, 10) };
+      });
+      return res.status(200).json(info);
+    }
+
     const { items, profiles } = await withMlabs(async (m) => ({
       items: extractMlabsItems(await m.callTool(config.mlabs.listTool, { status: ['waiting_for_content'], limit: 100 })),
       profiles: extractProfiles(await m.callTool('list_profiles', {})),
@@ -87,7 +106,7 @@ export default async function handler(req, res) {
       }
       out.push(r);
     }
-    res.status(200).json({ run, only: only ?? null, columnId, users: users.length, results: out });
+    res.status(200).json({ run, only: only ?? null, columnId, users: users.length, usersSource: tarefy.usersSource ?? null, results: out });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
