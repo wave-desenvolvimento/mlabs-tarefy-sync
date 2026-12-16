@@ -96,8 +96,8 @@ export default async function handler(req, res) {
         else if (defaultIds.includes(Number(user.id))) r.responsibleSkipped = 'já é o responsável padrão';
         else {
           try {
-            await tarefy.addResponsible(publicId, user.id);
-            for (const id of defaultIds) await tarefy.removeResponsible(publicId, id).catch(() => {});
+            await tarefy.addResponsible(tarefyId, user.id);
+            for (const id of defaultIds) await tarefy.removeResponsible(tarefyId, id).catch(() => {});
             r.responsibleChanged = true;
           } catch (e) {
             r.responsibleError = e.message;
