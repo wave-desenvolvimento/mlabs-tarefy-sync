@@ -1,11 +1,14 @@
 import { withMlabs } from '../lib/mlabs.js';
 import { config } from '../lib/config.js';
 import { tarefy } from '../lib/tarefy.js';
-import { extractMlabsItems, extractProfiles, friendlyTitle } from '../lib/mapping.js';
+import { extractMlabsItems, extractProfiles, friendlyTitle, creatorName, matchUser } from '../lib/mapping.js';
 
-// USO ÚNICO (16/12/2026): renomeia as 14 primeiras tarefas, criadas com "[mLabs #id] Título",
-// para o título amigável "Título · Perfil". Só mexe nestes IDs internos do Tarefy.
-// Sem ?run=1 só mostra o que faria. Pode ser apagado depois de rodar.
+// USO ÚNICO (16/12/2026) para as 14 primeiras tarefas criadas pelo sync.
+//   sem parâmetros          -> só mostra o que faria
+//   ?run=1                  -> renomeia e move para a coluna configurada
+//   ?run=1&only=move        -> só move
+//   ?run=1&only=responsible -> troca o responsável pelo criador da demanda no mLabs
+// Só mexe nestes IDs. Pode ser apagado depois de usado.
 const CREATED = {
   607945: 'ext_MmExODRkNmQtNWQ0ZS00OGE1LWIxMTUtMmU3NjNmN2QwNTA3',
   607946: 'ext_MmRlNTVjNmUtZDAxNS00NzFmLTk2ODEtMmRiNmQ5NGRmOWRi',
@@ -30,22 +33,30 @@ export default async function handler(req, res) {
       profiles: extractProfiles(await m.callTool('list_profiles', {})),
     }));
     const run = req.query?.run === '1';
-    // Coluna de destino (TAREFY_COLUMN_ID por ID ou nome, ex.: "mLabs").
+    const only = req.query?.only;
     const columnId = await tarefy.resolveColumnId(config.tarefy.projectId, config.tarefy.columnId);
+    const users = await tarefy.listUsers().catch(() => []);
+    const defaultIds = config.tarefy.responsibleIds.map(Number);
     const out = [];
+
     for (const [tarefyId, prefix] of Object.entries(CREATED)) {
+      // O número público da tarefa segue a mesma sequência (#31524 = ID interno 607945).
+      const publicId = 31524 + (Number(tarefyId) - 607945);
       const item = items.find((i) => i.id.startsWith(prefix));
       if (!item) {
-        out.push({ tarefyId, skipped: 'demanda não está mais aguardando conteúdo no mLabs' });
+        out.push({ publicId, skipped: 'demanda não está mais aguardando conteúdo no mLabs' });
         continue;
       }
       const title = friendlyTitle(item.title, item.profileId ? profiles.get(item.profileId) : undefined);
+      const creator = creatorName(item.raw);
+      const user = creator ? matchUser(creator, users) : null;
+      const r = { publicId, title, creator, responsible: user?.name ?? null };
+
       if (!run) {
-        out.push({ tarefyId, title, columnId, preview: true });
+        out.push({ ...r, preview: true });
         continue;
       }
-      const r = { tarefyId, title };
-      if (req.query?.only !== 'move') {
+      if (!only) {
         try {
           await tarefy.request('PATCH', `/v2/tasks/${tarefyId}`, { title });
           r.renamed = true;
@@ -53,18 +64,30 @@ export default async function handler(req, res) {
           r.renameError = e.message;
         }
       }
-      // O endpoint de mover usa o número público da tarefa (#31524 = ID interno 607945, em sequência).
-      const publicId = 31524 + (Number(tarefyId) - 607945);
-      r.publicId = publicId;
-      try {
-        await tarefy.moveTask(publicId, columnId);
-        r.moved = true;
-      } catch (e) {
-        r.moveError = e.message;
+      if (!only || only === 'move') {
+        try {
+          await tarefy.moveTask(publicId, columnId);
+          r.moved = true;
+        } catch (e) {
+          r.moveError = e.message;
+        }
+      }
+      if (only === 'responsible') {
+        if (!user) r.responsibleSkipped = 'criador sem correspondência no Tarefy';
+        else if (defaultIds.includes(Number(user.id))) r.responsibleSkipped = 'já é o responsável padrão';
+        else {
+          try {
+            await tarefy.addResponsible(publicId, user.id);
+            for (const id of defaultIds) await tarefy.removeResponsible(publicId, id).catch(() => {});
+            r.responsibleChanged = true;
+          } catch (e) {
+            r.responsibleError = e.message;
+          }
+        }
       }
       out.push(r);
     }
-    res.status(200).json({ run, columnId, results: out });
+    res.status(200).json({ run, only: only ?? null, columnId, users: users.length, results: out });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
