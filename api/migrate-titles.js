@@ -32,6 +32,40 @@ const CREATED = {
 
 export default async function handler(req, res) {
   try {
+    // ?probe=1&task=ID: mostra os campos de descrição da tarefa e testa formatos de atualização (só nessa tarefa).
+    if (req.query?.probe === '1' && req.query?.task) {
+      const id = Number(req.query.task);
+      const pick = (t) => {
+        const out = {};
+        const walk = (v, p, d = 0) => {
+          if (d > 4 || v == null) return;
+          if (typeof v === 'object') return Object.entries(v).forEach(([k, x]) => walk(x, p ? `${p}.${k}` : k, d + 1));
+          if (/desc|delta|yjs|ydoc|content|version|html/i.test(p)) out[p] = typeof v === 'string' ? `${v.length}: ${v.slice(0, 80)}` : v;
+        };
+        walk(t, '');
+        return out;
+      };
+      const result = { before: pick(await tarefy.getTask(id)) };
+      const variant = req.query.variant;
+      if (variant) {
+        const ops = [{ insert: 'Teste API ' + new Date().toISOString() + '\n' }];
+        const bodies = {
+          initial: { initialDescription: { format: 'quill-delta-v1', ops } },
+          json: { description: JSON.stringify({ ops }) },
+          delta: { description_delta: { ops } },
+        };
+        const paths = { patch: ['PATCH', `/v2/tasks/${id}`], put: ['PUT', `/v2/tasks/${id}/description`], post: ['POST', `/v2/tasks/${id}/description`] };
+        const [method, path] = paths[req.query.path || 'patch'];
+        try {
+          result.response = await tarefy.request(method, path, bodies[variant]);
+        } catch (e) {
+          result.error = e.message.slice(0, 300);
+        }
+        result.after = pick(await tarefy.getTask(id));
+      }
+      return res.status(200).json(result);
+    }
+
     // ?inspect=1 mostra só os NOMES dos campos de get_workflow (e links), para montar a descrição.
     if (req.query?.inspect === '1') {
       const info = await withMlabs(async (m) => {
