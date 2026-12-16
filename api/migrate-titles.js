@@ -1,7 +1,7 @@
 import { withMlabs } from '../lib/mlabs.js';
 import { config } from '../lib/config.js';
 import { tarefy } from '../lib/tarefy.js';
-import { workflowInfo, descriptionOps, commentHtml } from '../lib/brief.js';
+import { workflowInfo, summaryHtml, commentHtml } from '../lib/brief.js';
 import { extractMlabsItems, extractProfiles, friendlyTitle, creatorName, matchUser } from '../lib/mapping.js';
 
 // USO ÚNICO (16/12/2026) para as 14 primeiras tarefas criadas pelo sync.
@@ -10,6 +10,7 @@ import { extractMlabsItems, extractProfiles, friendlyTitle, creatorName, matchUs
 //   ?run=1&only=move        -> só move
 //   ?run=1&only=responsible -> troca o responsável pelo criador da demanda no mLabs
 //   ?run=1&only=brief       -> descrição estruturada + comentário com o briefing do mLabs
+//   ?run=1&only=desc        -> só a descrição
 //   &task=607958            -> limita a um ID interno
 // Só mexe nestes IDs. Pode ser apagado depois de usado.
 const CREATED = {
@@ -66,7 +67,7 @@ export default async function handler(req, res) {
 
     // Detalhes de cada demanda (briefing etc.) quando o modo é brief.
     const details = new Map();
-    if (only === 'brief') {
+    if (only === 'brief' || only === 'desc') {
       await withMlabs(async (m) => {
         for (const [, prefix] of entries) {
           const item = items.find((i) => i.id.startsWith(prefix));
@@ -123,20 +124,22 @@ export default async function handler(req, res) {
           }
         }
       }
-      if (only === 'brief') {
+      if (only === 'brief' || only === 'desc') {
         const info = workflowInfo(details.get(prefix) || item.raw, { profileName: profiles.get(item.profileId), title: item.title });
         r.briefingLines = info.briefing.length;
         try {
-          await tarefy.request('PATCH', `/v2/tasks/${tarefyId}`, { description: { format: 'quill-delta-v1', ops: descriptionOps(info) } });
+          await tarefy.request('PATCH', `/v2/tasks/${tarefyId}`, { description: summaryHtml(info) });
           r.description = true;
         } catch (e) {
           r.descriptionError = e.message.slice(0, 200);
         }
-        try {
-          await tarefy.addComment(Number(tarefyId), commentHtml(info));
-          r.comment = true;
-        } catch (e) {
-          r.commentError = e.message.slice(0, 200);
+        if (only === 'brief') {
+          try {
+            await tarefy.addComment(Number(tarefyId), commentHtml(info));
+            r.comment = true;
+          } catch (e) {
+            r.commentError = e.message.slice(0, 200);
+          }
         }
       }
       out.push(r);
