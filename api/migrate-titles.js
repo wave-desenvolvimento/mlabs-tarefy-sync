@@ -1,7 +1,7 @@
 import { withMlabs } from '../lib/mlabs.js';
 import { config } from '../lib/config.js';
 import { tarefy } from '../lib/tarefy.js';
-import { workflowInfo, descriptionHtml } from '../lib/brief.js';
+import { workflowInfo, descriptionHtml, descriptionOps } from '../lib/brief.js';
 import { extractMlabsItems, extractProfiles, friendlyTitle, creatorName, matchUser } from '../lib/mapping.js';
 
 // USO ÚNICO (16/12/2026) para as 14 primeiras tarefas criadas pelo sync.
@@ -169,7 +169,7 @@ export default async function handler(req, res) {
         const info = workflowInfo(details.get(prefix) || item.raw, { profileName: profiles.get(item.profileId), title: item.title });
         r.briefingLines = info.briefing.length;
         try {
-          await tarefy.request('PATCH', `/v2/tasks/${tarefyId}`, { description: descriptionHtml(info) });
+          await tarefy.request('PATCH', `/v2/tasks/${tarefyId}`, { description: JSON.stringify(descriptionOps(info)) });
           r.description = true;
         } catch (e) {
           r.descriptionError = e.message.slice(0, 200);
