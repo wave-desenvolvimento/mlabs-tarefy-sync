@@ -14,8 +14,11 @@ export default async function handler(req, res) {
     if (token !== config.webhookToken) return res.status(401).json({ error: 'token inválido' });
   }
 
+  // ?dry=1 mostra o que faria no mLabs sem executar (para testar a volta).
+  if (req.query?.dry === '1') config.dryRun = true;
+
   const body = typeof req.body === 'string' ? safeParse(req.body) : req.body || {};
-  const taskId = body.taskId ?? body.task_id ?? body.task?.id ?? body.id;
+  const taskId = body.taskId ?? body.task_id ?? body.task?.id ?? body.id ?? req.query?.taskId;
   if (!taskId) return res.status(400).json({ error: 'taskId ausente no payload' });
 
   try {
