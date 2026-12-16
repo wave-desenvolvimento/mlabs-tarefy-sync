@@ -1,0 +1,14 @@
+name: poll-mlabs
+
+# Puxa as demandas do mLabs a cada 10 minutos (o plano Hobby da Vercel so permite cron diario).
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+jobs:
+  poll:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Chama o sync mLabs -> Tarefy
+        run: curl -fsS --max-time 60 https://mlabs-tarefy-sync.vercel.app/api/cron/poll-mlabs
