@@ -30,6 +30,8 @@ export default async function handler(req, res) {
       profiles: extractProfiles(await m.callTool('list_profiles', {})),
     }));
     const run = req.query?.run === '1';
+    // Coluna de destino (TAREFY_COLUMN_ID por ID ou nome, ex.: "mLabs").
+    const columnId = await tarefy.resolveColumnId(config.tarefy.projectId, config.tarefy.columnId);
     const out = [];
     for (const [tarefyId, prefix] of Object.entries(CREATED)) {
       const item = items.find((i) => i.id.startsWith(prefix));
@@ -39,17 +41,25 @@ export default async function handler(req, res) {
       }
       const title = friendlyTitle(item.title, item.profileId ? profiles.get(item.profileId) : undefined);
       if (!run) {
-        out.push({ tarefyId, title, preview: true });
+        out.push({ tarefyId, title, columnId, preview: true });
         continue;
       }
+      const r = { tarefyId, title };
       try {
         await tarefy.request('PATCH', `/v2/tasks/${tarefyId}`, { title });
-        out.push({ tarefyId, title, renamed: true });
+        r.renamed = true;
       } catch (e) {
-        out.push({ tarefyId, title, error: e.message });
+        r.renameError = e.message;
       }
+      try {
+        await tarefy.moveTask(tarefyId, columnId);
+        r.moved = true;
+      } catch (e) {
+        r.moveError = e.message;
+      }
+      out.push(r);
     }
-    res.status(200).json({ run, results: out });
+    res.status(200).json({ run, columnId, results: out });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
