@@ -3,13 +3,15 @@ import { handleTarefyUpdate } from '../../lib/sync.js';
 
 // Recebe as ações de webhook do Tarefy (evento TASK_UPDATED).
 // Payload template sugerido na ação: {"taskId":"{{task.id}}"}
-// Header extra sugerido: {"X-Webhook-Token":"<WEBHOOK_TOKEN>"}
+// Se WEBHOOK_TOKEN estiver configurado, exige o header X-Webhook-Token igual a ele.
+// Sem WEBHOOK_TOKEN o endpoint aceita a chamada: ele só usa o taskId para reler a tarefa
+// na API do Tarefy, então um chamado falso não consegue inventar status nem dados.
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'use POST' });
 
-  const token = req.headers['x-webhook-token'] || req.query?.token;
-  if (!config.webhookToken || token !== config.webhookToken) {
-    return res.status(401).json({ error: 'token inválido' });
+  if (config.webhookToken) {
+    const token = req.headers['x-webhook-token'] || req.query?.token;
+    if (token !== config.webhookToken) return res.status(401).json({ error: 'token inválido' });
   }
 
   const body = typeof req.body === 'string' ? safeParse(req.body) : req.body || {};
