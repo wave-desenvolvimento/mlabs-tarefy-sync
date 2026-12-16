@@ -10,6 +10,8 @@ export default async function handler(req, res) {
     const ok = auth === `Bearer ${config.cronSecret}` || req.query?.key === config.cronSecret;
     if (!ok) return res.status(401).json({ error: 'não autorizado' });
   }
+  // ?dry=1 simula esta execução mesmo com DRY_RUN=false (para conferir antes de criar).
+  if (req.query?.dry === '1') config.dryRun = true;
   try {
     const summary = await pollMlabs();
     return res.status(200).json(summary);
