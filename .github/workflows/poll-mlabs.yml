@@ -1,14 +1,36 @@
 name: poll-mlabs
 
-# Puxa as demandas do mLabs a cada 10 minutos (o plano Hobby da Vercel so permite cron diario).
+# O cron do GitHub é "melhor esforço" e pula execuções. Por isso o job fica rodando ~5h40,
+# chama a integração a cada 10 minutos e, ao terminar, dispara o próximo ciclo.
+# O cron abaixo só reinicia o ciclo se ele parar por algum motivo.
 on:
   schedule:
-    - cron: "*/10 * * * *"
+    - cron: '*/30 * * * *'
   workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+
+concurrency:
+  group: poll-mlabs
+  cancel-in-progress: false
 
 jobs:
   poll:
     runs-on: ubuntu-latest
+    timeout-minutes: 355
     steps:
-      - name: Chama o sync mLabs -> Tarefy
-        run: curl -fsS --max-time 60 https://mlabs-tarefy-sync.vercel.app/api/cron/poll-mlabs
+      - name: Chamar a integração a cada 10 minutos
+        run: |
+          end=$(( $(date +%s) + 340*60 ))
+          while [ "$(date +%s)" -lt "$end" ]; do
+            code=$(curl -s --max-time 90 -o /dev/null -w "%{http_code}" https://mlabs-tarefy-sync.vercel.app/api/cron/poll-mlabs || echo "erro")
+            echo "$(date -u +%H:%M) -> $code"
+            sleep 600
+          done
+      - name: Disparar o próximo ciclo
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run poll-mlabs.yml --repo "${{ github.repository }}" --ref main
