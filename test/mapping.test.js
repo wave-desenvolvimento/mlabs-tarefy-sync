@@ -74,3 +74,11 @@ test('extractMlabsItems junta demandas de todos os grupos de status', async () =
   const items = extractMlabsItems(result);
   assert.deepEqual(items.map((i) => i.id), ['ext_a', 'ext_b']);
 });
+
+test('designerName prefere quem está marcado como design na equipe de criação', async () => {
+  const { designerName } = await import('../lib/mapping.js');
+  const raw = { collaborators: [{ type: 'owner_demand', name: 'Isabella' }, { type: 'creator', name: 'Caique', editor: true, design: false }, { type: 'creator', name: 'Chris', design: true }] };
+  assert.equal(designerName(raw), 'Chris');
+  assert.equal(designerName({ collaborators: [{ type: 'creator', name: 'Caique' }] }), 'Caique');
+  assert.equal(designerName({}), null);
+});
