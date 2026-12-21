@@ -23,3 +23,13 @@ test('só demandas a partir de dezembro', () => {
   assert.equal(isRecent({ date: '2026-03-01T10:00:00Z' }, since), false);
   assert.equal(isRecent({ title: 'sem data' }, since), true);
 });
+
+import { dueDateOf, isStale } from '../lib/sync.js';
+test('data desejada e demandas vencidas', () => {
+  assert.equal(dueDateOf('2026-12-16T20:00:00.000Z'), '2026-12-16');
+  assert.equal(dueDateOf('2026-12-31T02:00:00.000Z'), '2026-12-30');
+  const now = Date.parse('2026-12-21T18:00:00Z');
+  assert.equal(isStale({ date: '2026-12-16T20:00:00Z', status: 'waiting_external_approve' }, now), true);
+  assert.equal(isStale({ date: '2026-12-16T20:00:00Z', status: 'waiting_for_content' }, now), false);
+  assert.equal(isStale({ date: '2026-12-21T20:00:00Z', status: 'waiting_external_approve' }, now), false);
+});
