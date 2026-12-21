@@ -12,6 +12,8 @@ export default async function handler(req, res) {
   }
   // ?dry=1 simula esta execução mesmo com DRY_RUN=false (para conferir antes de criar).
   if (req.query?.dry === '1') config.dryRun = true;
+  // ?backfill=1 preenche a data desejada das tarefas antigas que estão sem data.
+  config.backfillDue = req.query?.backfill === '1';
   try {
     const summary = await pollMlabs();
     return res.status(200).json(summary);
