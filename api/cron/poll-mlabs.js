@@ -14,6 +14,9 @@ export default async function handler(req, res) {
   if (req.query?.dry === '1') config.dryRun = true;
   // ?backfill=1 preenche a data desejada das tarefas antigas que estão sem data.
   config.backfillDue = req.query?.backfill === '1';
+  // ?fixresp=1 tira a Dora das tarefas e garante Caique ou Chris; ?schemas=1 (só com dry) mostra o formato das ferramentas do mLabs.
+  config.fixResponsibles = req.query?.fixresp === '1';
+  config.showSchemas = req.query?.schemas === '1';
   try {
     const summary = await pollMlabs();
     return res.status(200).json(summary);
